@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../controllers/excursions/excursion_detail_controller.dart';
 import '../../core/date_format.dart';
 import '../../models/excursion.dart';
+import '../../models/excursion_member.dart';
 import '../../models/excursion_role.dart';
 import '../../repositories/excursion_repository.dart';
 import 'access_code_section.dart';
@@ -42,6 +43,26 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     if (updated == true) _controller.load();
   }
 
+  Widget _membersContent({
+    required List<ExcursionMember> members,
+    required String emptyText,
+    bool showJoinDate = false,
+  }) {
+    if (_controller.membersError != null) {
+      return Text(
+        _controller.membersError!,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      );
+    }
+    if (members.isEmpty) return Text(emptyText);
+    return Column(
+      children: [
+        for (final member in members)
+          _MemberTile(member: member, showJoinDate: showJoinDate),
+      ],
+    );
+  }
+
   Widget _buildBody(BuildContext context, Excursion? excursion) {
     if (excursion == null) {
       if (_controller.isLoading) {
@@ -66,6 +87,8 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
         ),
       );
     }
+
+    final isCoordinator = excursion.role == ExcursionRole.coordinator;
 
     return RefreshIndicator(
       onRefresh: _controller.load,
@@ -115,7 +138,24 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                       : excursion.description,
                 ),
               ),
-              if (excursion.role == ExcursionRole.coordinator)
+              _InfoSection(
+                title: 'Coordinadores',
+                child: _membersContent(
+                  members: _controller.coordinators,
+                  emptyText: 'Esta excursión no tiene coordinadores.',
+                ),
+              ),
+              if (isCoordinator)
+                _InfoSection(
+                  title: 'Participantes (${_controller.participants.length})',
+                  child: _membersContent(
+                    members: _controller.participants,
+                    showJoinDate: true,
+                    emptyText: 'Todavía no se ha unido ningún participante. '
+                        'Comparte el código de acceso para invitarlos.',
+                  ),
+                ),
+              if (isCoordinator)
                 _InfoSection(
                   title: 'Estado de la excursión',
                   child: ExcursionStatusSection(
@@ -123,8 +163,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     onChanged: _controller.load,
                   ),
                 ),
-              if (excursion.role == ExcursionRole.coordinator &&
-                  excursion.status.isActive)
+              if (isCoordinator && excursion.status.isActive)
                 _InfoSection(
                   title: 'Código de acceso',
                   child: AccessCodeSection(excursionId: excursion.id),
@@ -210,6 +249,28 @@ class _InfoRow extends StatelessWidget {
           Expanded(child: Text(text)),
         ],
       ),
+    );
+  }
+}
+
+class _MemberTile extends StatelessWidget {
+  const _MemberTile({required this.member, this.showJoinDate = false});
+
+  final ExcursionMember member;
+  final bool showJoinDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = member.displayName;
+    final initial = String.fromCharCode(name.runes.first).toUpperCase();
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: CircleAvatar(child: Text(initial)),
+      title: Text(member.isMe ? '$name (tú)' : name),
+      subtitle:
+      showJoinDate ? Text('Se unió el ${formatDate(member.joinedAt)}') : null,
     );
   }
 }

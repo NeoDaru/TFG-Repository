@@ -1,6 +1,7 @@
 import '../core/supabase_client.dart';
 import '../models/excursion.dart';
 import '../models/excursion_status.dart';
+import '../models/excursion_member.dart';
 
 class ExcursionRepository {
   Future<String> create({
@@ -81,5 +82,18 @@ class ExcursionRepository {
       'p_excursion_id': excursionId,
       'p_new_status': newStatus.code,
     });
+  }
+
+  Future<List<ExcursionMember>> getMembers(String excursionId) async {
+    final rows = await supabase.rpc(
+      'get_excursion_members',
+      params: {'p_excursion_id': excursionId},
+    );
+    final currentUserId = supabase.auth.currentUser!.id;
+    return (rows as List)
+        .map((row) => ExcursionMember.fromMap(
+      row as Map<String, dynamic>,
+      currentUserId: currentUserId,
+    )).toList();
   }
 }
