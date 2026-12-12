@@ -35,4 +35,11 @@ class Validators {
     if (clean.length != 12) return 'El código tiene 12 caracteres';
     return null;
   }
+
+  static String? meetingPointName(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Introduce un nombre para el punto';
+    if (text.length > 100) return 'Máximo 100 caracteres';
+    return null;
+  }
 }

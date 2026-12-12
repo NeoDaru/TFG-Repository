@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../controllers/excursions/excursion_detail_controller.dart';
+import '../../controllers/meeting_points/meeting_point_list_controller.dart';
 import '../../core/date_format.dart';
 import '../../models/excursion.dart';
 import '../../models/excursion_member.dart';
 import '../../models/excursion_role.dart';
 import '../../repositories/excursion_repository.dart';
+import '../../repositories/meeting_point_repository.dart';
+import '../meeting_points/meeting_points_section.dart';
 import 'access_code_section.dart';
 import 'excursion_status_section.dart';
 
@@ -20,20 +23,29 @@ class ExcursionDetailPage extends StatefulWidget {
 
 class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
   late final ExcursionDetailController _controller;
+  late final MeetingPointListController _points;
 
   @override
   void initState() {
     super.initState();
     _controller =
         ExcursionDetailController(ExcursionRepository(), widget.excursionId);
+    _points = MeetingPointListController(
+      MeetingPointRepository(),
+      widget.excursionId,
+    );
     _controller.load();
+    _points.load();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _points.dispose();
     super.dispose();
   }
+
+  Future<void> _refresh() => Future.wait([_controller.load(), _points.load()]);
 
   Future<void> _edit(Excursion excursion) async {
     final updated = await context.push<bool>(
@@ -41,6 +53,13 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       extra: excursion,
     );
     if (updated == true) _controller.load();
+  }
+
+  Future<void> _addMeetingPoint() async {
+    final created = await context.push<bool>(
+      '/excursions/${widget.excursionId}/meeting-points/new',
+    );
+    if (created == true) _points.load();
   }
 
   Widget _membersContent({
@@ -91,7 +110,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     final isCoordinator = excursion.role == ExcursionRole.coordinator;
 
     return RefreshIndicator(
-      onRefresh: _controller.load,
+      onRefresh: _refresh,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -136,6 +155,19 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                   excursion.description.isEmpty
                       ? 'Esta excursión no tiene descripción.'
                       : excursion.description,
+                ),
+              ),
+              ListenableBuilder(
+                listenable: _points,
+                builder: (context, _) => _InfoSection(
+                  title: 'Puntos de encuentro',
+                  child: MeetingPointsSection(
+                    points: _points.points,
+                    isLoading: _points.isLoading,
+                    error: _points.error,
+                    canAdd: isCoordinator && excursion.status.allowsEditing,
+                    onAdd: _addMeetingPoint,
+                  ),
                 ),
               ),
               _InfoSection(
