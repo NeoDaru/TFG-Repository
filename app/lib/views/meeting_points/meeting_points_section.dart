@@ -4,21 +4,27 @@ import 'package:latlong2/latlong.dart';
 import '../../models/meeting_point.dart';
 import '../widgets/map_layers.dart';
 
+enum _PointAction { edit, delete }
+
 class MeetingPointsSection extends StatefulWidget {
   const MeetingPointsSection({
     super.key,
     required this.points,
     required this.isLoading,
     required this.error,
-    required this.canAdd,
+    required this.canManage,
     required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final List<MeetingPoint> points;
   final bool isLoading;
   final String? error;
-  final bool canAdd;
+  final bool canManage;
   final VoidCallback onAdd;
+  final void Function(MeetingPoint point) onEdit;
+  final void Function(MeetingPoint point) onDelete;
 
   @override
   State<MeetingPointsSection> createState() => _MeetingPointsSectionState();
@@ -43,7 +49,9 @@ class _MeetingPointsSectionState extends State<MeetingPointsSection> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: FlutterMap(
-          key: ValueKey(points.map((p) => p.id).join(',')),
+          key: ValueKey(
+            points.map((p) => '${p.id}:${p.latitude}:${p.longitude}').join(','),
+          ),
           mapController: _mapController,
           options: MapOptions(
             initialCenter: coordinates.first,
@@ -83,6 +91,26 @@ class _MeetingPointsSectionState extends State<MeetingPointsSection> {
     );
   }
 
+  Widget? _buildMenu(MeetingPoint point) {
+    if (!widget.canManage) return null;
+
+    return PopupMenuButton<_PointAction>(
+      tooltip: 'Opciones',
+      onSelected: (action) {
+        switch (action) {
+          case _PointAction.edit:
+            widget.onEdit(point);
+          case _PointAction.delete:
+            widget.onDelete(point);
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: _PointAction.edit, child: Text('Editar')),
+        PopupMenuItem(value: _PointAction.delete, child: Text('Eliminar')),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final points = widget.points;
@@ -104,7 +132,7 @@ class _MeetingPointsSectionState extends State<MeetingPointsSection> {
           )
         else if (points.isEmpty)
           Text(
-            widget.canAdd
+            widget.canManage
                 ? 'Todavía no hay puntos de encuentro. Añade el primero.'
                 : 'Todavía no hay puntos de encuentro definidos.',
           )
@@ -119,13 +147,14 @@ class _MeetingPointsSectionState extends State<MeetingPointsSection> {
                 title: Text(point.name),
                 subtitle:
                 point.description.isEmpty ? null : Text(point.description),
+                trailing: _buildMenu(point),
                 onTap: () => _mapController.move(
                   LatLng(point.latitude, point.longitude),
                   16,
                 ),
               ),
           ],
-        if (widget.canAdd) ...[
+        if (widget.canManage) ...[
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: widget.onAdd,

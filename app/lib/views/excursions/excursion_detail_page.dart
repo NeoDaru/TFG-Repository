@@ -9,6 +9,8 @@ import '../../models/excursion_role.dart';
 import '../../repositories/excursion_repository.dart';
 import '../../repositories/meeting_point_repository.dart';
 import '../meeting_points/meeting_points_section.dart';
+import '../../models/meeting_point.dart';
+import '../widgets/confirm_dialog.dart';
 import 'access_code_section.dart';
 import 'excursion_status_section.dart';
 
@@ -60,6 +62,35 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       '/excursions/${widget.excursionId}/meeting-points/new',
     );
     if (created == true) _points.load();
+  }
+
+  Future<void> _editMeetingPoint(MeetingPoint point) async {
+    final updated = await context.push<bool>(
+      '/excursions/${widget.excursionId}/meeting-points/${point.id}/edit',
+      extra: point,
+    );
+    if (updated == true) _points.load();
+  }
+
+  Future<void> _deleteMeetingPoint(MeetingPoint point) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Eliminar punto de encuentro',
+      message: 'Se eliminará «${point.name}». Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+    );
+    if (!confirmed) return;
+
+    final deleted = await _points.delete(point.id);
+    if (!deleted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _points.actionError ?? 'No se pudo eliminar el punto de encuentro',
+          ),
+        ),
+      );
+    }
   }
 
   Widget _membersContent({
@@ -165,8 +196,10 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     points: _points.points,
                     isLoading: _points.isLoading,
                     error: _points.error,
-                    canAdd: isCoordinator && excursion.status.allowsEditing,
+                    canManage: isCoordinator && excursion.status.allowsEditing,
                     onAdd: _addMeetingPoint,
+                    onEdit: _editMeetingPoint,
+                    onDelete: _deleteMeetingPoint,
                   ),
                 ),
               ),

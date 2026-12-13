@@ -1,17 +1,24 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../models/meeting_point.dart';
 import '../../repositories/meeting_point_repository.dart';
 import '../../services/location_service.dart';
 
-class CreateMeetingPointController extends ChangeNotifier {
-  CreateMeetingPointController(
+class MeetingPointFormController extends ChangeNotifier {
+  MeetingPointFormController(
       this._repository,
       this._location,
-      this.excursionId,
-      );
+      this.excursionId, {
+        this.point,
+      }) {
+    latitude = point?.latitude;
+    longitude = point?.longitude;
+  }
+
   final MeetingPointRepository _repository;
   final LocationService _location;
   final String excursionId;
+  final MeetingPoint? point;
 
   double? latitude;
   double? longitude;
@@ -19,6 +26,7 @@ class CreateMeetingPointController extends ChangeNotifier {
   bool isSaving = false;
   String? error;
 
+  bool get isEditing => point != null;
   bool get hasLocation => latitude != null && longitude != null;
 
   void selectLocation(double lat, double lng) {
@@ -63,16 +71,26 @@ class CreateMeetingPointController extends ChangeNotifier {
 
     var success = false;
     try {
-      await _repository.create(
-        excursionId: excursionId,
-        name: name,
-        description: description,
-        latitude: latitude!,
-        longitude: longitude!,
-      );
+      if (isEditing) {
+        await _repository.update(
+          id: point!.id,
+          name: name,
+          description: description,
+          latitude: latitude!,
+          longitude: longitude!,
+        );
+      } else {
+        await _repository.create(
+          excursionId: excursionId,
+          name: name,
+          description: description,
+          latitude: latitude!,
+          longitude: longitude!,
+        );
+      }
       success = true;
     } catch (e) {
-      debugPrint('CREATE MEETING POINT ERROR: $e'); // temporal
+      debugPrint('SAVE MEETING POINT ERROR: $e'); // temporal
       error = _saveMessage(e);
     }
 
@@ -102,7 +120,7 @@ class CreateMeetingPointController extends ChangeNotifier {
         case 'excursion_closed':
           return 'Esta excursión ya ha finalizado o ha sido cancelada';
         case 'Not allowed':
-          return 'Solo los coordinadores pueden añadir puntos de encuentro';
+          return 'No tienes permiso para gestionar este punto de encuentro';
         case 'invalid_location':
           return 'La ubicación elegida no es válida';
       }

@@ -27,4 +27,26 @@ class MeetingPointRepository {
     });
     return id as String;
   }
+
+  Future<void> update({
+    required String id,
+    required String name,
+    required String description,
+    required double latitude,
+    required double longitude,
+  }) async {
+    await supabase.rpc('update_meeting_point', params: {
+      'p_meeting_point_id': id,
+      'p_name': name,
+      'p_description': description,
+      'p_latitude': latitude,
+      'p_longitude': longitude,
+    });
+  }
+
+  Future<void> delete(String id) async {
+    await supabase.rpc('delete_meeting_point', params: {
+      'p_meeting_point_id': id,
+    });
+  }
 }

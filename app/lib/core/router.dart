@@ -10,7 +10,8 @@ import '../views/excursions/excursion_detail_page.dart';
 import '../views/excursions/join_excursion_page.dart';
 import '../models/excursion.dart';
 import '../views/excursions/edit_excursion_page.dart';
-import '../views/meeting_points/create_meeting_point_page.dart';
+import '../models/meeting_point.dart';
+import '../views/meeting_points/meeting_point_form_page.dart';
 import 'supabase_client.dart';
 
 class _AuthNotifier extends ChangeNotifier {
@@ -49,6 +50,8 @@ final appRouter = GoRouter(
     GoRoute(path: '/excursions/:id', builder: (_, state) => ExcursionDetailPage(excursionId: state.pathParameters['id']!)),
     GoRoute(path: '/excursions/:id/edit', redirect: (_, state) => state.extra is Excursion ? null : '/excursions/${state.pathParameters['id']}',
       builder: (_, state) => EditExcursionPage(excursion: state.extra as Excursion)),
-    GoRoute(path: '/excursions/:id/meeting-points/new', builder: (_, state) => CreateMeetingPointPage(excursionId: state.pathParameters['id']!)),
+    GoRoute(path: '/excursions/:id/meeting-points/new', builder: (_, state) => MeetingPointFormPage(excursionId: state.pathParameters['id']!)),
+    GoRoute(path: '/excursions/:id/meeting-points/:pointId/edit', redirect: (_, state) => state.extra is MeetingPoint ? null : '/excursions/${state.pathParameters['id']}',
+      builder: (_, state) => MeetingPointFormPage(excursionId: state.pathParameters['id']!, point: state.extra as MeetingPoint,)),
   ],
 );

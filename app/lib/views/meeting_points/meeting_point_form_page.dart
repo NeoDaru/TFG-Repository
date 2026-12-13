@@ -2,37 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import '../../controllers/meeting_points/create_meeting_point_controller.dart';
+import '../../controllers/meeting_points/meeting_point_form_controller.dart';
 import '../../core/map_config.dart';
 import '../../core/validators.dart';
+import '../../models/meeting_point.dart';
 import '../../repositories/meeting_point_repository.dart';
 import '../../services/location_service.dart';
 import '../widgets/map_layers.dart';
 
-class CreateMeetingPointPage extends StatefulWidget {
-  const CreateMeetingPointPage({super.key, required this.excursionId});
+class MeetingPointFormPage extends StatefulWidget {
+  const MeetingPointFormPage({
+    super.key,
+    required this.excursionId,
+    this.point,
+  });
 
   final String excursionId;
+  final MeetingPoint? point;
 
   @override
-  State<CreateMeetingPointPage> createState() => _CreateMeetingPointPageState();
+  State<MeetingPointFormPage> createState() => _MeetingPointFormPageState();
 }
 
-class _CreateMeetingPointPageState extends State<CreateMeetingPointPage> {
-  late final CreateMeetingPointController _controller;
+class _MeetingPointFormPageState extends State<MeetingPointFormPage> {
+  late final MeetingPointFormController _controller;
   final _mapController = MapController();
   final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _description = TextEditingController();
+  late final TextEditingController _name;
+  late final TextEditingController _description;
 
   @override
   void initState() {
     super.initState();
-    _controller = CreateMeetingPointController(
+    _controller = MeetingPointFormController(
       MeetingPointRepository(),
       LocationService(),
       widget.excursionId,
+      point: widget.point,
     );
+    _name = TextEditingController(text: widget.point?.name);
+    _description = TextEditingController(text: widget.point?.description);
   }
 
   @override
@@ -64,15 +73,21 @@ class _CreateMeetingPointPageState extends State<CreateMeetingPointPage> {
   }
 
   Widget _buildMap() {
+    final point = widget.point;
+    final center = point != null
+        ? LatLng(point.latitude, point.longitude)
+        : MapConfig.defaultCenter;
+    final zoom = point != null ? 16.0 : MapConfig.defaultZoom;
+
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: MapConfig.defaultCenter,
-            initialZoom: MapConfig.defaultZoom,
-            onTap: (tapPosition, point) =>
-                _controller.selectLocation(point.latitude, point.longitude),
+            initialCenter: center,
+            initialZoom: zoom,
+            onTap: (tapPosition, tapped) =>
+                _controller.selectLocation(tapped.latitude, tapped.longitude),
           ),
           children: [
             buildTileLayer(),
@@ -83,7 +98,7 @@ class _CreateMeetingPointPageState extends State<CreateMeetingPointPage> {
                     point: LatLng(_controller.latitude!, _controller.longitude!),
                     width: 40,
                     height: 40,
-                    alignment: Alignment.topCenter, // la punta del pin marca el punto
+                    alignment: Alignment.topCenter,
                     child: const Icon(
                       Icons.location_on,
                       size: 40,
@@ -181,7 +196,11 @@ class _CreateMeetingPointPageState extends State<CreateMeetingPointPage> {
                   width: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-                    : const Text('Guardar punto de encuentro'),
+                    : Text(
+                  _controller.isEditing
+                      ? 'Guardar cambios'
+                      : 'Guardar punto de encuentro',
+                ),
               ),
             ),
           ],
@@ -193,7 +212,13 @@ class _CreateMeetingPointPageState extends State<CreateMeetingPointPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo punto de encuentro')),
+      appBar: AppBar(
+        title: Text(
+          _controller.isEditing
+              ? 'Editar punto de encuentro'
+              : 'Nuevo punto de encuentro',
+        ),
+      ),
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) => Column(
