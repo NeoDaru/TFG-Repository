@@ -7,7 +7,7 @@ class MeetingPointRepository {
         .from('meeting_points')
         .select('id, name, description, latitude, longitude')
         .eq('excursion_id', excursionId)
-        .order('created_at');
+        .order('created_at', ascending: true);
     return rows.map<MeetingPoint>(MeetingPoint.fromMap).toList();
   }
 

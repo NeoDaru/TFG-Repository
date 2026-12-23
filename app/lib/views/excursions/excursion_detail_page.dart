@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../controllers/excursions/excursion_detail_controller.dart';
 import '../../controllers/meeting_points/meeting_point_list_controller.dart';
+import '../../controllers/schedules/schedule_list_controller.dart';
 import '../../core/date_format.dart';
 import '../../models/excursion.dart';
 import '../../models/excursion_member.dart';
 import '../../models/excursion_role.dart';
+import '../../models/meeting_point.dart';
+import '../../models/schedule.dart';
 import '../../repositories/excursion_repository.dart';
 import '../../repositories/meeting_point_repository.dart';
+import '../../repositories/schedule_repository.dart';
+import '../meeting_points/meeting_point_sheet.dart';
 import '../meeting_points/meeting_points_section.dart';
-import '../../models/meeting_point.dart';
+import '../schedules/schedule_form_page.dart';
+import '../schedules/schedules_section.dart';
 import '../widgets/confirm_dialog.dart';
 import 'access_code_section.dart';
 import 'excursion_status_section.dart';
@@ -26,6 +32,7 @@ class ExcursionDetailPage extends StatefulWidget {
 class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
   late final ExcursionDetailController _controller;
   late final MeetingPointListController _points;
+  late final ScheduleListController _schedules;
 
   @override
   void initState() {
@@ -36,18 +43,28 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       MeetingPointRepository(),
       widget.excursionId,
     );
+    _schedules = ScheduleListController(
+      ScheduleRepository(),
+      widget.excursionId,
+    );
     _controller.load();
     _points.load();
+    _schedules.load();
   }
 
   @override
   void dispose() {
     _controller.dispose();
     _points.dispose();
+    _schedules.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() => Future.wait([_controller.load(), _points.load()]);
+  Future<void> _refresh() => Future.wait([
+    _controller.load(),
+    _points.load(),
+    _schedules.load(),
+  ]);
 
   Future<void> _edit(Excursion excursion) async {
     final updated = await context.push<bool>(
@@ -69,19 +86,24 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       '/excursions/${widget.excursionId}/meeting-points/${point.id}/edit',
       extra: point,
     );
-    if (updated == true) _points.load();
+    if (updated == true) {
+      _points.load();
+      _schedules.load();
+    }
   }
 
   Future<void> _deleteMeetingPoint(MeetingPoint point) async {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Eliminar punto de encuentro',
-      message: 'Se eliminará «${point.name}». Esta acción no se puede deshacer.',
+      message: 'Se eliminará «${point.name}» y sus horarios. '
+          'Esta acción no se puede deshacer.',
       confirmLabel: 'Eliminar',
     );
     if (!confirmed) return;
 
     final deleted = await _points.delete(point.id);
+    _schedules.load();
     if (!deleted && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -91,6 +113,27 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
         ),
       );
     }
+  }
+
+  Future<void> _addSchedule({String? pointId}) async {
+    final excursion = _controller.excursion;
+    if (excursion == null) return;
+
+    final created = await context.push<bool>(
+      '/excursions/${widget.excursionId}/schedules/new',
+      extra: ScheduleFormArgs(
+        points: _points.points,
+        initialDate: excursion.startAt,
+        initialPointId: pointId,
+      ),
+    );
+    if (created == true) _schedules.load();
+  }
+
+  void _openMeetingPoint(Schedule schedule) {
+    final matches = _points.points.where((p) => p.id == schedule.meetingPointId);
+    if (matches.isEmpty) return;
+    showMeetingPointSheet(context, matches.first);
   }
 
   Widget _membersContent({
@@ -139,6 +182,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     }
 
     final isCoordinator = excursion.role == ExcursionRole.coordinator;
+    final canManage = isCoordinator && excursion.status.allowsEditing;
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -189,17 +233,34 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                 ),
               ),
               ListenableBuilder(
-                listenable: _points,
+                listenable: Listenable.merge([_points, _schedules]),
                 builder: (context, _) => _InfoSection(
                   title: 'Puntos de encuentro',
                   child: MeetingPointsSection(
                     points: _points.points,
+                    schedules: _schedules.schedules,
                     isLoading: _points.isLoading,
                     error: _points.error,
-                    canManage: isCoordinator && excursion.status.allowsEditing,
+                    canManage: canManage,
                     onAdd: _addMeetingPoint,
+                    onAddSchedule: (point) => _addSchedule(pointId: point.id),
                     onEdit: _editMeetingPoint,
                     onDelete: _deleteMeetingPoint,
+                  ),
+                ),
+              ),
+              ListenableBuilder(
+                listenable: Listenable.merge([_points, _schedules]),
+                builder: (context, _) => _InfoSection(
+                  title: 'Horarios',
+                  child: SchedulesSection(
+                    schedules: _schedules.schedules,
+                    isLoading: _schedules.isLoading,
+                    error: _schedules.error,
+                    canManage: canManage,
+                    hasMeetingPoints: _points.points.isNotEmpty,
+                    onAdd: _addSchedule,
+                    onOpenMeetingPoint: _openMeetingPoint,
                   ),
                 ),
               ),
