@@ -15,6 +15,7 @@ class ExcursionDetailController extends ChangeNotifier {
   bool isLoading = false;
   String? error;
   String? membersError;
+  String? actionError;
 
   List<ExcursionMember> get coordinators =>
       members.where((m) => m.role == ExcursionRole.coordinator).toList();
@@ -39,6 +40,13 @@ class ExcursionDetailController extends ChangeNotifier {
       return;
     }
 
+    await loadMembers();
+
+    isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> loadMembers() async {
     try {
       members = await _repository.getMembers(excursionId);
       membersError = null;
@@ -46,8 +54,41 @@ class ExcursionDetailController extends ChangeNotifier {
       debugPrint('EXCURSION MEMBERS ERROR: $e'); // temporal
       membersError = 'No se pudieron cargar los miembros de la excursión.';
     }
-
-    isLoading = false;
     notifyListeners();
+  }
+
+  Future<bool> removeParticipant(String userId) async {
+    actionError = null;
+    var success = false;
+
+    try {
+      await _repository.removeParticipant(
+        excursionId: excursionId,
+        userId: userId,
+      );
+      success = true;
+    } catch (e) {
+      debugPrint('REMOVE PARTICIPANT ERROR: $e'); // temporal
+      actionError = _removeMessage(e);
+    }
+
+    await loadMembers();
+    return success;
+  }
+
+  String _removeMessage(Object e) {
+    if (e is PostgrestException) {
+      switch (e.message) {
+        case 'cannot_remove_owner':
+          return 'El propietario de la excursión no se puede retirar';
+        case 'not_a_participant':
+          return 'Esa persona ya no es participante de la excursión';
+        case 'excursion_closed':
+          return 'La excursión ya ha finalizado o ha sido cancelada';
+        case 'Not allowed':
+          return 'Solo los coordinadores pueden retirar participantes';
+      }
+    }
+    return 'No se pudo retirar al participante.';
   }
 }

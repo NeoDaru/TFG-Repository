@@ -136,10 +136,33 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     showMeetingPointSheet(context, matches.first);
   }
 
+  Future<void> _removeParticipant(ExcursionMember member) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Retirar participante',
+      message: 'Se retirará a «${member.displayName}» de la excursión y dejará '
+          'de verla. Podría volver a unirse si conoce un código de acceso válido.',
+      confirmLabel: 'Retirar',
+    );
+    if (!confirmed) return;
+
+    final removed = await _controller.removeParticipant(member.userId);
+    if (!removed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _controller.actionError ?? 'No se pudo retirar al participante',
+          ),
+        ),
+      );
+    }
+  }
+
   Widget _membersContent({
     required List<ExcursionMember> members,
     required String emptyText,
     bool showJoinDate = false,
+    void Function(ExcursionMember member)? onRemove,
   }) {
     if (_controller.membersError != null) {
       return Text(
@@ -151,7 +174,11 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     return Column(
       children: [
         for (final member in members)
-          _MemberTile(member: member, showJoinDate: showJoinDate),
+          _MemberTile(
+            member: member,
+            showJoinDate: showJoinDate,
+            onRemove: onRemove == null ? null : () => onRemove(member),
+          ),
       ],
     );
   }
@@ -279,6 +306,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     showJoinDate: true,
                     emptyText: 'Todavía no se ha unido ningún participante. '
                         'Comparte el código de acceso para invitarlos.',
+                    onRemove: canManage ? _removeParticipant : null,
                   ),
                 ),
               if (isCoordinator)
@@ -380,10 +408,15 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _MemberTile extends StatelessWidget {
-  const _MemberTile({required this.member, this.showJoinDate = false});
+  const _MemberTile({
+    required this.member,
+    this.showJoinDate = false,
+    this.onRemove,
+  });
 
   final ExcursionMember member;
   final bool showJoinDate;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +430,13 @@ class _MemberTile extends StatelessWidget {
       title: Text(member.isMe ? '$name (tú)' : name),
       subtitle:
       showJoinDate ? Text('Se unió el ${formatDate(member.joinedAt)}') : null,
+      trailing: onRemove == null
+          ? null
+          : IconButton(
+        icon: const Icon(Icons.person_remove),
+        tooltip: 'Retirar de la excursión',
+        onPressed: onRemove,
+      ),
     );
   }
 }

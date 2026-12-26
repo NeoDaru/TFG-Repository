@@ -96,4 +96,14 @@ class ExcursionRepository {
       currentUserId: currentUserId,
     )).toList();
   }
+
+  Future<void> removeParticipant({
+    required String excursionId,
+    required String userId,
+  }) async {
+    await supabase.rpc('remove_participant', params: {
+      'p_excursion_id': excursionId,
+      'p_user_id': userId,
+    });
+  }
 }
