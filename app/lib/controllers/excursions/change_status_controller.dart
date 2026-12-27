@@ -39,6 +39,10 @@ class ChangeStatusController extends ChangeNotifier {
       if (e.message == 'Not allowed') {
         return 'Solo los coordinadores pueden cambiar el estado';
       }
+      if (e.message == 'groups_without_coordinator') {
+        return 'No se puede iniciar la excursión: '
+            'todos los grupos deben tener al menos un coordinador.';
+      }
     }
     return 'No se pudo cambiar el estado.';
   }

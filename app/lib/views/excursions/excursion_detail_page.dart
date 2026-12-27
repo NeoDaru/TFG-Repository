@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../controllers/excursions/excursion_detail_controller.dart';
 import '../../controllers/meeting_points/meeting_point_list_controller.dart';
 import '../../controllers/schedules/schedule_list_controller.dart';
+import '../../controllers/groups/group_list_controller.dart';
 import '../../core/date_format.dart';
 import '../../models/excursion.dart';
 import '../../models/excursion_member.dart';
@@ -12,9 +13,12 @@ import '../../models/schedule.dart';
 import '../../repositories/excursion_repository.dart';
 import '../../repositories/meeting_point_repository.dart';
 import '../../repositories/schedule_repository.dart';
+import '../../repositories/group_repository.dart';
 import '../meeting_points/meeting_point_sheet.dart';
 import '../meeting_points/meeting_points_section.dart';
 import '../schedules/schedule_form_page.dart';
+import '../groups/group_form_page.dart';
+import '../groups/groups_section.dart';
 import '../schedules/schedules_section.dart';
 import '../widgets/confirm_dialog.dart';
 import 'access_code_section.dart';
@@ -33,6 +37,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
   late final ExcursionDetailController _controller;
   late final MeetingPointListController _points;
   late final ScheduleListController _schedules;
+  late final GroupListController _groups;
 
   @override
   void initState() {
@@ -47,9 +52,11 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       ScheduleRepository(),
       widget.excursionId,
     );
+    _groups = GroupListController(GroupRepository(), widget.excursionId);
     _controller.load();
     _points.load();
     _schedules.load();
+    _groups.load();
   }
 
   @override
@@ -57,6 +64,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     _controller.dispose();
     _points.dispose();
     _schedules.dispose();
+    _groups.dispose();
     super.dispose();
   }
 
@@ -64,6 +72,7 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     _controller.load(),
     _points.load(),
     _schedules.load(),
+    _groups.load(),
   ]);
 
   Future<void> _edit(Excursion excursion) async {
@@ -128,6 +137,14 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
       ),
     );
     if (created == true) _schedules.load();
+  }
+
+  Future<void> _addGroup() async {
+    final created = await context.push<bool>(
+      '/excursions/${widget.excursionId}/groups/new',
+      extra: GroupFormArgs(coordinators: _controller.coordinators),
+    );
+    if (created == true) _groups.load();
   }
 
   void _openMeetingPoint(Schedule schedule) {
@@ -307,6 +324,21 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     emptyText: 'Todavía no se ha unido ningún participante. '
                         'Comparte el código de acceso para invitarlos.',
                     onRemove: canManage ? _removeParticipant : null,
+                  ),
+                ),
+              if (isCoordinator)
+                ListenableBuilder(
+                  listenable: _groups,
+                  builder: (context, _) => _InfoSection(
+                    title: 'Grupos (${_groups.groups.length})',
+                    child: GroupsSection(
+                      groups: _groups.groups,
+                      coordinators: _controller.coordinators,
+                      isLoading: _groups.isLoading,
+                      error: _groups.error,
+                      canManage: canManage,
+                      onAdd: _addGroup,
+                    ),
                   ),
                 ),
               if (isCoordinator)

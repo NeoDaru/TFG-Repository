@@ -13,6 +13,7 @@ import '../views/excursions/edit_excursion_page.dart';
 import '../models/meeting_point.dart';
 import '../views/meeting_points/meeting_point_form_page.dart';
 import '../views/schedules/schedule_form_page.dart';
+import '../views/groups/group_form_page.dart';
 import 'supabase_client.dart';
 
 class _AuthNotifier extends ChangeNotifier {
@@ -56,5 +57,7 @@ final appRouter = GoRouter(
       builder: (_, state) => MeetingPointFormPage(excursionId: state.pathParameters['id']!, point: state.extra as MeetingPoint)),
     GoRoute(path: '/excursions/:id/schedules/new', redirect: (_, state) => state.extra is ScheduleFormArgs ? null : '/excursions/${state.pathParameters['id']}',
       builder: (_, state) => ScheduleFormPage(args: state.extra as ScheduleFormArgs)),
+    GoRoute(path: '/excursions/:id/groups/new', redirect: (_, state) => state.extra is GroupFormArgs ? null : '/excursions/${state.pathParameters['id']}',
+      builder: (_, state) => GroupFormPage(excursionId: state.pathParameters['id']!, args: state.extra as GroupFormArgs)),
   ],
 );

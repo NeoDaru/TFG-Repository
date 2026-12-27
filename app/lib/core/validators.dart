@@ -42,4 +42,11 @@ class Validators {
     if (text.length > 100) return 'Máximo 100 caracteres';
     return null;
   }
+
+  static String? groupName(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Introduce un nombre para el grupo';
+    if (text.length > 100) return 'Máximo 100 caracteres';
+    return null;
+  }
 }
