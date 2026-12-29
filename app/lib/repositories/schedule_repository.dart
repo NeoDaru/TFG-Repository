@@ -26,4 +26,22 @@ class ScheduleRepository {
     });
     return id as String;
   }
+
+  Future<void> update({
+    required String id,
+    required String meetingPointId,
+    required DateTime scheduledAt,
+    required String label,
+  }) async {
+    await supabase.rpc('update_schedule', params: {
+      'p_schedule_id': id,
+      'p_meeting_point_id': meetingPointId,
+      'p_scheduled_at': scheduledAt.toUtc().toIso8601String(),
+      'p_label': label,
+    });
+  }
+
+  Future<void> delete(String id) async {
+    await supabase.rpc('delete_schedule', params: {'p_schedule_id': id});
+  }
 }

@@ -57,6 +57,8 @@ final appRouter = GoRouter(
       builder: (_, state) => MeetingPointFormPage(excursionId: state.pathParameters['id']!, point: state.extra as MeetingPoint)),
     GoRoute(path: '/excursions/:id/schedules/new', redirect: (_, state) => state.extra is ScheduleFormArgs ? null : '/excursions/${state.pathParameters['id']}',
       builder: (_, state) => ScheduleFormPage(args: state.extra as ScheduleFormArgs)),
+    GoRoute(path: '/excursions/:id/schedules/:scheduleId/edit', redirect: (_, state) {final args = state.extra; return args is ScheduleFormArgs && args.schedule != null ? null : '/excursions/${state.pathParameters['id']}';},
+      builder: (_, state) => ScheduleFormPage(args: state.extra as ScheduleFormArgs)),
     GoRoute(path: '/excursions/:id/groups/new', redirect: (_, state) => state.extra is GroupFormArgs ? null : '/excursions/${state.pathParameters['id']}',
       builder: (_, state) => GroupFormPage(excursionId: state.pathParameters['id']!, args: state.extra as GroupFormArgs)),
   ],

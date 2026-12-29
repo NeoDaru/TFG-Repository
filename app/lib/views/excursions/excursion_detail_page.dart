@@ -139,6 +139,44 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     if (created == true) _schedules.load();
   }
 
+  Future<void> _editSchedule(Schedule schedule) async {
+    final excursion = _controller.excursion;
+    if (excursion == null) return;
+
+    final updated = await context.push<bool>(
+      '/excursions/${widget.excursionId}/schedules/${schedule.id}/edit',
+      extra: ScheduleFormArgs(
+        points: _points.points,
+        initialDate: excursion.startAt,
+        schedule: schedule,
+      ),
+    );
+    if (updated == true) _schedules.load();
+  }
+
+  Future<void> _deleteSchedule(Schedule schedule) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Eliminar horario',
+      message: 'Se eliminará el horario del '
+          '${formatDateTime(schedule.scheduledAt)} en '
+          '«${schedule.meetingPointName}». Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar',
+    );
+    if (!confirmed) return;
+
+    final deleted = await _schedules.delete(schedule.id);
+    if (!deleted && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _schedules.actionError ?? 'No se pudo eliminar el horario',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _addGroup() async {
     final created = await context.push<bool>(
       '/excursions/${widget.excursionId}/groups/new',
@@ -304,6 +342,8 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     canManage: canManage,
                     hasMeetingPoints: _points.points.isNotEmpty,
                     onAdd: _addSchedule,
+                    onEdit: _editSchedule,
+                    onDelete: _deleteSchedule,
                     onOpenMeetingPoint: _openMeetingPoint,
                   ),
                 ),

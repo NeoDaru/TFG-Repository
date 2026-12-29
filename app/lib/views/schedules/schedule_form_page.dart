@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../controllers/schedules/schedule_form_controller.dart';
 import '../../core/date_format.dart';
 import '../../models/meeting_point.dart';
+import '../../models/schedule.dart';
 import '../../repositories/schedule_repository.dart';
 
 class ScheduleFormArgs {
@@ -10,11 +11,13 @@ class ScheduleFormArgs {
     required this.points,
     required this.initialDate,
     this.initialPointId,
+    this.schedule,
   });
 
   final List<MeetingPoint> points;
   final DateTime initialDate;
   final String? initialPointId;
+  final Schedule? schedule;
 }
 
 class ScheduleFormPage extends StatefulWidget {
@@ -27,7 +30,7 @@ class ScheduleFormPage extends StatefulWidget {
 }
 
 class _ScheduleFormPageState extends State<ScheduleFormPage> {
-  final _controller = ScheduleFormController(ScheduleRepository());
+  late final ScheduleFormController _controller;
   final _formKey = GlobalKey<FormState>();
   final _dateField = TextEditingController();
   final _timeField = TextEditingController();
@@ -41,11 +44,27 @@ class _ScheduleFormPageState extends State<ScheduleFormPage> {
   void initState() {
     super.initState();
     final args = widget.args;
-    _pointId = args.initialPointId ??
-        (args.points.length == 1 ? args.points.first.id : null);
-    final d = args.initialDate;
-    _date = DateTime(d.year, d.month, d.day);
-    _dateField.text = formatDate(_date!);
+    _controller = ScheduleFormController(
+      ScheduleRepository(),
+      schedule: args.schedule,
+    );
+
+    final schedule = args.schedule;
+    if (schedule != null) {
+      final at = schedule.scheduledAt;
+      _pointId = schedule.meetingPointId;
+      _date = DateTime(at.year, at.month, at.day);
+      _time = TimeOfDay(hour: at.hour, minute: at.minute);
+      _dateField.text = formatDate(at);
+      _timeField.text = formatTime(at);
+      _label.text = schedule.label;
+    } else {
+      _pointId = args.initialPointId ??
+          (args.points.length == 1 ? args.points.first.id : null);
+      final d = args.initialDate;
+      _date = DateTime(d.year, d.month, d.day);
+      _dateField.text = formatDate(_date!);
+    }
   }
 
   @override
@@ -96,7 +115,7 @@ class _ScheduleFormPageState extends State<ScheduleFormPage> {
       _time!.hour,
       _time!.minute,
     );
-    final saved = await _controller.create(
+    final saved = await _controller.save(
       meetingPointId: _pointId!,
       scheduledAt: scheduledAt,
       label: _label.text.trim(),
@@ -107,7 +126,9 @@ class _ScheduleFormPageState extends State<ScheduleFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo horario')),
+      appBar: AppBar(
+        title: Text(_controller.isEditing ? 'Editar horario' : 'Nuevo horario'),
+      ),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -196,7 +217,11 @@ class _ScheduleFormPageState extends State<ScheduleFormPage> {
                           child:
                           CircularProgressIndicator(strokeWidth: 2),
                         )
-                            : const Text('Guardar horario'),
+                            : Text(
+                          _controller.isEditing
+                              ? 'Guardar cambios'
+                              : 'Guardar horario',
+                        ),
                       ),
                     ),
                   ],

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../core/date_format.dart';
 import '../../models/schedule.dart';
 
+enum _ScheduleAction { edit, delete }
+
 class SchedulesSection extends StatelessWidget {
   const SchedulesSection({
     super.key,
@@ -11,6 +13,8 @@ class SchedulesSection extends StatelessWidget {
     required this.canManage,
     required this.hasMeetingPoints,
     required this.onAdd,
+    required this.onEdit,
+    required this.onDelete,
     required this.onOpenMeetingPoint,
   });
 
@@ -20,7 +24,29 @@ class SchedulesSection extends StatelessWidget {
   final bool canManage;
   final bool hasMeetingPoints;
   final VoidCallback onAdd;
+  final void Function(Schedule schedule) onEdit;
+  final void Function(Schedule schedule) onDelete;
   final void Function(Schedule schedule) onOpenMeetingPoint;
+
+  Widget _buildTrailing(Schedule schedule) {
+    if (!canManage) return const Icon(Icons.chevron_right);
+
+    return PopupMenuButton<_ScheduleAction>(
+      tooltip: 'Opciones',
+      onSelected: (action) {
+        switch (action) {
+          case _ScheduleAction.edit:
+            onEdit(schedule);
+          case _ScheduleAction.delete:
+            onDelete(schedule);
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: _ScheduleAction.edit, child: Text('Editar')),
+        PopupMenuItem(value: _ScheduleAction.delete, child: Text('Eliminar')),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +85,7 @@ class SchedulesSection extends StatelessWidget {
                     ? schedule.meetingPointName
                     : '${schedule.label} · ${schedule.meetingPointName}',
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: _buildTrailing(schedule),
               onTap: () => onOpenMeetingPoint(schedule),
             ),
         if (canManage) ...[
