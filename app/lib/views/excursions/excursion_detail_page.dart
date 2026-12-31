@@ -191,33 +191,87 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
     showMeetingPointSheet(context, matches.first);
   }
 
-  Future<void> _removeParticipant(ExcursionMember member) async {
+  // Pide confirmación, ejecuta la acción y avisa si falla
+  Future<void> _confirmMemberAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required Future<bool> Function() action,
+  }) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Retirar participante',
-      message: 'Se retirará a «${member.displayName}» de la excursión y dejará '
-          'de verla. Podría volver a unirse si conoce un código de acceso válido.',
-      confirmLabel: 'Retirar',
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
     );
     if (!confirmed) return;
 
-    final removed = await _controller.removeParticipant(member.userId);
-    if (!removed && mounted) {
+    final ok = await action();
+    if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _controller.actionError ?? 'No se pudo retirar al participante',
+            _controller.actionError ?? 'No se pudo completar la acción',
           ),
         ),
       );
     }
   }
 
+  Future<void> _removeParticipant(ExcursionMember member) {
+    return _confirmMemberAction(
+      title: 'Retirar participante',
+      message: 'Se retirará a «${member.displayName}» de la excursión y dejará '
+          'de verla. Podría volver a unirse si conoce un código de acceso válido.',
+      confirmLabel: 'Retirar',
+      action: () => _controller.removeParticipant(member.userId),
+    );
+  }
+
+  Future<void> _promote(ExcursionMember member) {
+    return _confirmMemberAction(
+      title: 'Hacer coordinador',
+      message: '«${member.displayName}» pasará a ser coordinador y podrá editar '
+          'la excursión y gestionar participantes, grupos, puntos de encuentro '
+          'y horarios.',
+      confirmLabel: 'Hacer coordinador',
+      action: () => _controller.promoteToCoordinator(member.userId),
+    );
+  }
+
+  Future<void> _demote(ExcursionMember member) {
+    return _confirmMemberAction(
+      title: 'Quitar rol de coordinador',
+      message: '«${member.displayName}» pasará a ser participante y dejará de '
+          'gestionar la excursión. Si coordinaba algún grupo en solitario, '
+          'ese grupo pasará al propietario.',
+      confirmLabel: 'Quitar rol',
+      action: () async {
+        final ok = await _controller.demoteCoordinator(member.userId);
+        _groups.load();
+        return ok;
+      },
+    );
+  }
+
+  Future<void> _onMemberAction(ExcursionMember member, _MemberAction action) {
+    switch (action) {
+      case _MemberAction.promote:
+        return _promote(member);
+      case _MemberAction.remove:
+        return _removeParticipant(member);
+      case _MemberAction.demote:
+        return _demote(member);
+    }
+  }
+
   Widget _membersContent({
     required List<ExcursionMember> members,
     required String emptyText,
+    String? ownerId,
     bool showJoinDate = false,
-    void Function(ExcursionMember member)? onRemove,
+    List<_MemberAction> Function(ExcursionMember member)? actionsFor,
+    void Function(ExcursionMember member, _MemberAction action)? onAction,
   }) {
     if (_controller.membersError != null) {
       return Text(
@@ -232,7 +286,10 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
           _MemberTile(
             member: member,
             showJoinDate: showJoinDate,
-            onRemove: onRemove == null ? null : () => onRemove(member),
+            isOwner: member.userId == ownerId,
+            actions: actionsFor == null ? const [] : actionsFor(member),
+            onAction:
+            onAction == null ? null : (action) => onAction(member, action),
           ),
       ],
     );
@@ -353,6 +410,14 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                 child: _membersContent(
                   members: _controller.coordinators,
                   emptyText: 'Esta excursión no tiene coordinadores.',
+                  ownerId: excursion.ownerId,
+                  actionsFor: canManage
+                      ? (ExcursionMember member) =>
+                  member.userId == excursion.ownerId || member.isMe
+                      ? const <_MemberAction>[]
+                      : const [_MemberAction.demote]
+                      : null,
+                  onAction: _onMemberAction,
                 ),
               ),
               if (isCoordinator)
@@ -363,7 +428,13 @@ class _ExcursionDetailPageState extends State<ExcursionDetailPage> {
                     showJoinDate: true,
                     emptyText: 'Todavía no se ha unido ningún participante. '
                         'Comparte el código de acceso para invitarlos.',
-                    onRemove: canManage ? _removeParticipant : null,
+                    actionsFor: canManage
+                        ? (ExcursionMember member) => const [
+                      _MemberAction.promote,
+                      _MemberAction.remove,
+                    ]
+                        : null,
+                    onAction: _onMemberAction,
                   ),
                 ),
               if (isCoordinator)
@@ -479,35 +550,56 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
+enum _MemberAction { promote, remove, demote }
+
+String _memberActionLabel(_MemberAction action) => switch (action) {
+  _MemberAction.promote => 'Hacer coordinador',
+  _MemberAction.remove => 'Retirar de la excursión',
+  _MemberAction.demote => 'Quitar rol de coordinador',
+};
+
 class _MemberTile extends StatelessWidget {
   const _MemberTile({
     required this.member,
     this.showJoinDate = false,
-    this.onRemove,
+    this.isOwner = false,
+    this.actions = const [],
+    this.onAction,
   });
 
   final ExcursionMember member;
   final bool showJoinDate;
-  final VoidCallback? onRemove;
+  final bool isOwner;
+  final List<_MemberAction> actions;
+  final void Function(_MemberAction action)? onAction;
 
   @override
   Widget build(BuildContext context) {
     final name = member.displayName;
     final initial = String.fromCharCode(name.runes.first).toUpperCase();
+    final details = [
+      if (isOwner) 'Propietario',
+      if (showJoinDate) 'Se unió el ${formatDate(member.joinedAt)}',
+    ];
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
       leading: CircleAvatar(child: Text(initial)),
       title: Text(member.isMe ? '$name (tú)' : name),
-      subtitle:
-      showJoinDate ? Text('Se unió el ${formatDate(member.joinedAt)}') : null,
-      trailing: onRemove == null
+      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
+      trailing: actions.isEmpty
           ? null
-          : IconButton(
-        icon: const Icon(Icons.person_remove),
-        tooltip: 'Retirar de la excursión',
-        onPressed: onRemove,
+          : PopupMenuButton<_MemberAction>(
+        tooltip: 'Opciones',
+        onSelected: onAction,
+        itemBuilder: (context) => [
+          for (final action in actions)
+            PopupMenuItem(
+              value: action,
+              child: Text(_memberActionLabel(action)),
+            ),
+        ],
       ),
     );
   }

@@ -8,6 +8,7 @@ class Excursion {
     required this.startAt,
     required this.status,
     required this.role,
+    required this.ownerId,
     this.description = '',
   });
 
@@ -16,6 +17,7 @@ class Excursion {
   final DateTime startAt;
   final ExcursionStatus status;
   final ExcursionRole role;
+  final String ownerId;
   final String description;
 
   factory Excursion.fromMembership(Map<String, dynamic> row) {
@@ -26,6 +28,7 @@ class Excursion {
       startAt: DateTime.parse(excursion['start_at'] as String).toLocal(),
       status: ExcursionStatus.fromCode(excursion['status'] as String),
       role: ExcursionRole.fromCode(row['role'] as String),
+      ownerId: excursion['owner_id'] as String,
       description: (excursion['description'] as String?) ?? '',
     );
   }

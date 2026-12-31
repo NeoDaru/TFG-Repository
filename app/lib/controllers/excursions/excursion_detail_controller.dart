@@ -57,38 +57,62 @@ class ExcursionDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> removeParticipant(String userId) async {
+  Future<bool> removeParticipant(String userId) => _memberAction(
+        () => _repository.removeParticipant(
+      excursionId: excursionId,
+      userId: userId,
+    ),
+  );
+
+  Future<bool> promoteToCoordinator(String userId) => _memberAction(
+        () => _repository.promoteToCoordinator(
+      excursionId: excursionId,
+      userId: userId,
+    ),
+  );
+
+  Future<bool> demoteCoordinator(String userId) => _memberAction(
+        () => _repository.demoteCoordinator(
+      excursionId: excursionId,
+      userId: userId,
+    ),
+  );
+
+  Future<bool> _memberAction(Future<void> Function() action) async {
     actionError = null;
     var success = false;
 
     try {
-      await _repository.removeParticipant(
-        excursionId: excursionId,
-        userId: userId,
-      );
+      await action();
       success = true;
     } catch (e) {
-      debugPrint('REMOVE PARTICIPANT ERROR: $e'); // temporal
-      actionError = _removeMessage(e);
+      debugPrint('MEMBER ACTION ERROR: $e'); // temporal
+      actionError = _actionMessage(e);
     }
 
     await loadMembers();
     return success;
   }
 
-  String _removeMessage(Object e) {
+  String _actionMessage(Object e) {
     if (e is PostgrestException) {
       switch (e.message) {
         case 'cannot_remove_owner':
           return 'El propietario de la excursión no se puede retirar';
+        case 'cannot_demote_owner':
+          return 'Al propietario de la excursión no se le puede quitar el rol de coordinador';
+        case 'cannot_demote_self':
+          return 'No puedes quitarte a ti mismo el rol de coordinador';
         case 'not_a_participant':
           return 'Esa persona ya no es participante de la excursión';
+        case 'not_a_coordinator':
+          return 'Esa persona ya no es coordinadora de la excursión';
         case 'excursion_closed':
           return 'La excursión ya ha finalizado o ha sido cancelada';
         case 'Not allowed':
-          return 'Solo los coordinadores pueden retirar participantes';
+          return 'Solo los coordinadores pueden gestionar a los miembros';
       }
     }
-    return 'No se pudo retirar al participante.';
+    return 'No se pudo completar la acción.';
   }
 }

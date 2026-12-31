@@ -20,7 +20,7 @@ class ExcursionRepository {
   Future<List<Excursion>> getMine() async {
     final rows = await supabase
         .from('excursion_members')
-        .select('role, excursions(id, name, start_at, status)')
+        .select('role, excursions(id, name, start_at, status, owner_id)')
         .eq('user_id', supabase.auth.currentUser!.id);
 
     final all = rows.map<Excursion>(Excursion.fromMembership).toList();
@@ -34,7 +34,7 @@ class ExcursionRepository {
   Future<Excursion> getById(String id) async {
     final row = await supabase
         .from('excursion_members')
-        .select('role, excursions(id, name, description, start_at, status)')
+        .select('role, excursions(id, name, description, start_at, status, owner_id)')
         .eq('excursion_id', id)
         .eq('user_id', supabase.auth.currentUser!.id)
         .single();
@@ -102,6 +102,26 @@ class ExcursionRepository {
     required String userId,
   }) async {
     await supabase.rpc('remove_participant', params: {
+      'p_excursion_id': excursionId,
+      'p_user_id': userId,
+    });
+  }
+
+  Future<void> promoteToCoordinator({
+    required String excursionId,
+    required String userId,
+  }) async {
+    await supabase.rpc('promote_to_coordinator', params: {
+      'p_excursion_id': excursionId,
+      'p_user_id': userId,
+    });
+  }
+
+  Future<void> demoteCoordinator({
+    required String excursionId,
+    required String userId,
+  }) async {
+    await supabase.rpc('demote_coordinator', params: {
       'p_excursion_id': excursionId,
       'p_user_id': userId,
     });
